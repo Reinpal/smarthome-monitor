@@ -53,11 +53,12 @@ and [period calculations](period-calculations.md), not redefined by layout:
   equipment efficiency. VD electricity and matching-period energy efficiency
   retain the compressor-accounting boundary, not unverified whole-system/NHZ
   electrical coverage. No short-period annualization or invented prior year.
-- A main headline can show **Observed prefix** only when continuous coverage
-  starts at the requested boundary and the tail is still fresh. **Full period**
-  is a separate dynamic label. Coverage panel **90** supplies exact endpoints,
-  covered seconds and full-period flags. A recent coverage endpoint alone does
-  not validate a derived quantity with missing/mismatched dependencies.
+- Home/Solar opt into **observed-subperiod headlines**: **Partial** retains
+  accepted energy even with leading/internal/trailing gaps or a stale tail.
+  **Full period** means covered duration equals the selection. Every headline
+  also shows **Missing time**; coverage panel **90** reports the same inputs'
+  common covered duration and last accepted endpoint. A recent endpoint alone
+  never implies full coverage. Strict calendar/comparison queries are unchanged.
 - Financial estimates use dated all-in variable import prices and monthly export
   rates. Fixed charges, restricted credits, instalments and balances never become
   avoided savings. Carried-forward/expired prices remain visibly provisional.
@@ -119,11 +120,55 @@ excluded. `calendarMode: daily` with `periodField: missing_seconds` exposes this
 diagnostic. Its zero-coverage fallback never enters energy or ratio queries.
 
 Home/Solar guidance distinguishes live collection health from historical
-completeness. Monthly self-sufficiency still requires continuous, matching
-household/grid coverage; the table explains why a nearly complete date has no
-bar. Select a fully covered day for a valid ratio instead of interpreting missing
-history as zero. This UI does not repair history, estimate unknown energy, or
-relax acceptance thresholds.
+completeness. Monthly self-sufficiency uses only the **common observed intervals**
+of household demand and grid import, not independently summed partial totals
+or an average of percentages. It is explicitly Partial when those intervals do
+not cover the selection. The daily chart still requires full dates; its gap
+table explains missing bars. No unknown energy is estimated or zero-filled.
+
+### Observed-subperiod headline policy
+
+`periodHeadlinePolicy: observed` opts a dashboard's native period targets into
+`scraper/observed_promql.py`; Home and Solar use it. The original `PeriodQueries`
+contract, Heating overview, calendar charts, comparisons and overnight conditions
+remain strict. No exporter, recording rules or retained samples change.
+
+- Source quantities sum their accepted intervals, clipped to the selection.
+  Stale/absent tails and resets create missing time, not loss of earlier subtotals.
+- A derived quantity intersects its source intervals **before** integrating.
+  Each nominal 60-second query step requires every integration field to be
+  finite, unique and from a single recording evaluation for every dependency:
+  start/end/rate for counters and SOC; additionally left/zero/shape for power.
+  Original raw-selector timestamps are checked before relabeling; expression
+  evaluation timestamps cannot disguise old lookback fields as fresh. Start is the maximum input start; end is the minimum
+  input end. Non-overlap contributes no covered time. Equal aggregate durations
+  alone are not proof of matching observations.
+- Intersections are conservative at the existing resampling resolution. Facts
+  with unmatched recording steps or different legacy/live provenance are not
+  paired across steps; transition slivers can remain missing. No new bridging
+  of outages, source failures or rejected counter resets is introduced.
+- Ratios divide matching observed energy sums. Undefined/zero denominators and
+  inconsistent negative balances stay unavailable. Financial combinations use
+  common intervals too, with the existing dated prices and independent price
+  confidence; their values may not equal subtraction of differently covered
+  standalone cards. No prices before the known tariff history are invented.
+- Battery inventory change sums accepted SOC changes only. With gaps it is not
+  the difference between the selected period's endpoints. Legacy SOC history
+  remains unsupported; its larger Missing time is visible.
+- The value and Missing time are distinct stat fields with distinct units. When
+  there is no calculable value, the value field stays explicitly **Unavailable**
+  (NaN display placeholder), so a surviving duration cannot impersonate energy.
+  Confidence still distinguishes validated observations from legacy estimates.
+  Diagnostic zero-coverage/legacy-flag fallbacks never enter energy arithmetic.
+
+Tests in `test_observed_periods.py` exercise actual Prometheus targets and rendered
+Grafana cards, including unequal gap placement, intersected boundaries, partial
+field sets and lookback, valid zero/undefined ratios, prices, missing time and
+unavailable data. The fictional rendered-payload allowance is 1.8 MB for these
+opt-in dashboards (1.7 MB elsewhere), including per-card duration queries and
+field-timestamp checks. The 128 KB individual-query and existing runtime/sample
+limits are unchanged; a larger serialized document does not authorize slower
+refreshes or more Prometheus samples.
 
 Daily targets return `day` (local day-start **epoch seconds**) and `quantity`
 labels. Use the transform sequence in Home/Solar panel **70**:

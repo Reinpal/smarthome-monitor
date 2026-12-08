@@ -49,7 +49,8 @@ class HomeTemplateTests(unittest.TestCase):
             self.assertEqual([t['periodField'] for t in gaps['targets']], ['missing_seconds'] * 3)
             self.assertEqual([t['id'] for t in gaps['transformations']],
                              ['labelsToFields', 'merge', 'organize', 'convertFieldType', 'sortBy', 'formatTime'])
-            self.assertIn('monthly self-sufficiency', json.dumps(dashboard))
+            self.assertEqual(dashboard['periodHeadlinePolicy'], 'observed')
+            self.assertIn('Missing time', json.dumps(dashboard))
             self.assertIn('complete', json.dumps(next(p for p in dashboard['panels'] if p['id'] == 90)).lower())
         heads = [p for p in home['panels'] if p['gridPos']['y'] == 0]
         self.assertEqual(len(heads), 6)
@@ -168,7 +169,7 @@ class HomeQueryTests(unittest.TestCase):
         age=self.query(live_target({'liveMetric':'pv','liveField':'age'})['expr'],at+360)
         self.assertEqual(float(age[0]['value'][1]),300)
 
-    def test_qualified_headline_keeps_valid_zero_and_withholds_missing_value(self):
+    def test_qualified_headline_keeps_observed_zero_across_incomplete_windows(self):
         from scraper.periods import Period
         period = Period(self.fixture.start, self.fixture.start + timedelta(minutes=2))
         self.push_night(period, pv=0)
@@ -176,19 +177,16 @@ class HomeQueryTests(unittest.TestCase):
         target = next(p for p in dashboard['panels'] if p['id'] == 100)['targets'][0]
         for start, end, label in (
             (period.start, period.end, 'Full period'),
-            (period.start, period.end + timedelta(seconds=30), 'Observed prefix'),
-            (period.start, period.end + timedelta(seconds=181), None),
-            (period.start - timedelta(minutes=1), period.end, None),
+            (period.start, period.end + timedelta(seconds=30), 'Partial'),
+            (period.start, period.end + timedelta(seconds=181), 'Partial'),
+            (period.start - timedelta(minutes=1), period.end, 'Partial'),
         ):
             values = {'__from': int(start.timestamp()*1000), '__to': int(end.timestamp()*1000),
                       '__range_s': int(end.timestamp()-start.timestamp())}
             rows = self.query(substitute(target['expr'], values), end.timestamp())
-            if label is None:
-                self.assertEqual(rows, [], 'Coverage label must not substitute for an absent headline')
-            else:
-                self.assertEqual(len(rows), 1)
-                self.assertEqual(float(rows[0]['value'][1]), 0)
-                self.assertEqual(rows[0]['metric']['coverage'], label)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(float(rows[0]['value'][1]), 0)
+            self.assertEqual(rows[0]['metric']['coverage'], label)
 
     def test_native_calendar_boundaries_match_reference_dst_shorter_months_and_non_hour_zone(self):
         cases = [(date(2025,3,1),date(2025,4,1)), (date(2024,3,1),date(2024,4,1)),

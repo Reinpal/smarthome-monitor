@@ -6,10 +6,22 @@ Open **Grafana → Alerting → Alert rules → SmartHome Health**. Rules are
 provisioned from `grafana/provisioning/alerting/health.yml`; edit the file rather
 than the UI. Evaluation runs every minute.
 
-No contact points, credentials, or notification policies are provisioned by this
-project. No working outbound notification channel has been configured. Until you
-configure a contact point and routing in Grafana, check alert states in the UI.
+The rule provisioners do not install contact points, credentials, or notification
+policies. Configure delivery separately: a successfully tested contact point alone
+does not route automatic alerts. Until both the contact point and the intended
+routing are configured, check alert states in the UI. See the
+[heating notification setup](heating-alerts.md#telegram-separat-verbinden).
 Grafana's built-in default email receiver is not a configured delivery channel.
+
+## Heating function alerts
+
+A separate, configurable rule group is described in
+[Heizungsalarme](heating-alerts.md). Its offline renderer and explicit apply command
+manage only the heating group: three base rules plus the optional room-cooling
+rule, not the infrastructure rules below. Room monitoring uses the currently
+reported room target rather than a hardcoded temperature. Telegram routing is a
+separate explicit `route-telegram` action after a verified delivery test; applying
+rules does not install a sender.
 
 ## Rules
 
@@ -81,7 +93,9 @@ responses and the fact that exporting health does not update last-success time.
 
 ## Still separate work
 
-- Notification contact point and routing, followed by a delivery test.
+- Notification delivery for the infrastructure rules. The separately configured
+  [heating Telegram route](heating-alerts.md#telegram-separat-verbinden) deliberately
+  does not include them.
 - External uptime monitoring: a stopped Pi/Grafana cannot evaluate or send alerts.
 - Automated off-device backups and restore testing.
 - SMART checks and additional CPU/temperature/memory thresholds if needed.

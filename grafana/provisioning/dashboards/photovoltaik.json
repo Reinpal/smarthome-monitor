@@ -1,5 +1,6 @@
 {
   "uid": "pv-overview",
+  "periodHeadlinePolicy": "observed",
   "title": "Solar & battery · household overview",
   "schemaVersion": 39,
   "version": 1,
@@ -700,7 +701,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**Unavailable monthly self-sufficiency?** A healthy collector does not guarantee complete history. Ratios require continuous, matching household/grid coverage. See **Daily gaps** for omitted dates, or select a fully covered day. Missing energy is never filled with zero.\n\n**Period energy above; endpoint power below.** PV is a DC generator estimate, grid energy is meter differences, household is calculated site demand. Battery quantities are battery-side, not household AC delivery. Use self-sufficiency and grid import/export to understand household supply; direct solar self-consumption is not shown. No hybrid-AC production shortcut, annualization or weather-normalized efficiency claim. Inspect [coverage](?from=${__from}&to=${__to}&viewPanel=90).\n\n[Completed-month trends · last 12 months](/d/pv-overview?from=now-12M/M&to=now/M&viewPanel=75). Use the time picker for older months; only complete covered months appear."
+        "content": "**Partial means observed data, not a complete total.** Headline cards keep valid observations and show their **Missing time**. Self-sufficiency uses only jointly covered household/grid intervals; combined financial estimates also use common intervals. Missing readings are never zero-filled or extrapolated. Battery inventory change is the sum of observed SOC changes, not a gap-spanning endpoint difference. Daily bars still require complete dates; see **Daily gaps**.\n\n**Period energy above; endpoint power below.** PV is a DC generator estimate, grid energy is meter differences, household is calculated site demand. Battery quantities are battery-side, not household AC delivery. Use self-sufficiency and grid import/export to understand household supply; direct solar self-consumption is not shown. No hybrid-AC production shortcut, annualization or weather-normalized efficiency claim. Inspect [coverage](?from=${__from}&to=${__to}&viewPanel=90).\n\n[Completed-month trends · last 12 months](/d/pv-overview?from=now-12M/M&to=now/M&viewPanel=75). Use the time picker for older months; only complete covered months appear."
       }
     },
     {
@@ -1989,7 +1990,7 @@
     },
     {
       "id": 90,
-      "title": "Coverage · required context for observed-prefix values",
+      "title": "Coverage · observed intervals used by each headline",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -1997,7 +1998,7 @@
         "w": 24,
         "h": 8
       },
-      "description": "Coverage alone does not make a derived value valid: both/all inputs must align. Full requested period: 1=yes, 0=continuous observed prefix only (if the headline exists). Coverage can be incomplete even when its endpoint is recent. Financial confidence is independent. Absent telemetry/metadata is unavailable; unsupported prior-year history is withheld.",
+      "description": "Coverage is the common accepted time used by each headline, including disjoint observed intervals. Full requested period: 1=yes, 0=partial. Combined quantities and ratios use the intersection of all required inputs, not merely equal total coverage. A recent endpoint does not imply complete history. Prices and legacy-estimate confidence remain independent. No observations, undefined ratios and unknown prices stay unavailable.",
       "targets": [
         {
           "refId": "Q0",

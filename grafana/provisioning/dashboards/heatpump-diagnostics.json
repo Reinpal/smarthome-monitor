@@ -2,7 +2,7 @@
   "uid": "heatpump-diagnostics",
   "title": "Heat-pump diagnostics",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "editable": true,
   "timezone": "browser",
   "time": {
@@ -80,7 +80,7 @@
     {
       "id": 900,
       "type": "text",
-      "title": "Technical context — not manufacturer limits",
+      "title": "Diagnosehinweise · keine Herstellergrenzwerte",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -89,8 +89,200 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Device-reported diagnostics at the selected time; each field needs contract-v2 presence, fresh field/endpoint receipt time and unambiguous matching exports. Missing state means unknown, not off. Cached exports do not refresh a source. Neutral colors are not normal/abnormal limits. Raw counters can reset; retained legacy history may lack freshness metadata. [Heating overview](/d/heatpump-overview?from=${__from}&to=${__to})"
+        "content": "**Aktiv gemeldet** bedeutet eine Zustandsmeldung der Regelung, nicht nachgewiesene Wärme oder Stromaufnahme. **Lücken und nicht aufgeführte Signale sind unbekannt/nicht geliefert – nicht AUS.** Nur eindeutig zugeordnete, vorhandene und aktuelle Felder mit passenden Empfangs-/Exportzeitstempeln werden angezeigt. Die Erfassung erfolgt ungefähr alle fünf Minuten; kurze Ereignisse können fehlen. Ein heißer Vorlauf allein beweist keine Raumheizung: Warmwasserbereitung, Heizen und Energiezähler gemeinsam prüfen. NHZ = elektrische Not-/Zusatzheizung. Farben sind keine Herstellergrenzwerte. [Heizungsübersicht](/d/heatpump-overview?from=${__from}&to=${__to})"
       }
+    },
+    {
+      "id": 12,
+      "type": "state-timeline",
+      "title": "Betriebszustände · Verlauf",
+      "description": "Zustandsmeldungen der Regelung über den gewählten Zeitraum. Lücken und nicht aufgeführte Signale sind unbekannt/nicht geliefert – nicht AUS. NHZ bedeutet elektrische Not-/Zusatzheizung; eine aktive Meldung beweist keine tatsächliche Stromaufnahme oder Wärmeabgabe. Die Fünfminutenerfassung kann kurze Störungen verpassen.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 4, "w": 24, "h": 8},
+      "maxDataPoints": 2500,
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unbekannt",
+          "color": {"mode": "fixed", "fixedColor": "blue"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]},
+          "custom": {"spanNulls": false, "lineWidth": 0, "fillOpacity": 80},
+          "mappings": [
+            {"type": "value", "options": {
+              "0": {"text": "Inaktiv gemeldet", "color": "gray", "index": 0},
+              "1": {"text": "Aktiv gemeldet", "color": "blue", "index": 1}
+            }},
+            {"type": "special", "options": {"match": "null", "result": {"text": "Unbekannt", "color": "gray"}}}
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true, "showValue": "auto", "alignValue": "left", "rowHeight": 0.8,
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "single", "sort": "none"}
+      },
+      "targets": [
+        {
+          "refId": "A", "legendFormat": "Verdichter", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_betriebsstatus_verdichter",
+            "name": "heatpump.status_anlage.betriebsstatus.verdichter",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "B", "legendFormat": "Raumheizung", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_betriebsstatus_heizen",
+            "name": "heatpump.status_anlage.betriebsstatus.heizen",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "C", "legendFormat": "Warmwasserbereitung", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_betriebsstatus_warmwasserbereitung",
+            "name": "heatpump.status_anlage.betriebsstatus.warmwasserbereitung",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "D", "legendFormat": "Elektrische Zusatzheizung (NHZ)", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_betriebsstatus_elektrische_not_zusatzheizung",
+            "name": "heatpump.status_anlage.betriebsstatus.elektrische_not_zusatzheizung",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "E", "legendFormat": "Störung Wärmepumpe", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_waermepumpe_status_waermepumpe_stoerung",
+            "name": "heatpump.status_waermepumpe.status_waermepumpe.stoerung",
+            "collector": "isg", "endpoint": "status_waermepumpe", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "F", "legendFormat": "Abtauen", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_betriebsstatus_abtauen",
+            "name": "heatpump.status_anlage.betriebsstatus.abtauen",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "state-timeline",
+      "title": "Pumpen, NHZ-Stufen und Freigaben · Verlauf",
+      "description": "Gemeldete Pumpen-, Ventil-, Versorgungs- und NHZ-Stufenzustände; keine Messung der tatsächlichen Förderung oder Heizleistung. Lücken und nicht aufgeführte Signale sind unbekannt/nicht geliefert – nicht AUS. Die Stufenbezeichnungen stammen unverändert vom Gerät; daraus wird keine elektrische Leistung berechnet.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 12, "w": 24, "h": 10},
+      "maxDataPoints": 2500,
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unbekannt",
+          "color": {"mode": "fixed", "fixedColor": "blue"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]},
+          "custom": {"spanNulls": false, "lineWidth": 0, "fillOpacity": 80},
+          "mappings": [
+            {"type": "value", "options": {
+              "0": {"text": "Inaktiv gemeldet", "color": "gray", "index": 0},
+              "1": {"text": "Aktiv gemeldet", "color": "blue", "index": 1}
+            }},
+            {"type": "special", "options": {"match": "null", "result": {"text": "Unbekannt", "color": "gray"}}}
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true, "showValue": "auto", "alignValue": "left", "rowHeight": 0.8,
+        "legend": {"showLegend": true, "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "single", "sort": "none"}
+      },
+      "targets": [
+        {
+          "refId": "A", "legendFormat": "Heizkreis 1 Pumpe", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_betriebsstatus_heizkreis_1_pumpe",
+            "name": "heatpump.status_anlage.betriebsstatus.heizkreis_1_pumpe",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "B", "legendFormat": "Pufferladepumpe 1", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_status_anlage_pufferladepumpe_1",
+            "name": "heatpump.status_anlage.status_anlage.pufferladepumpe_1",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "C", "legendFormat": "Warmwasserladepumpe", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_status_anlage_warmwasserladepumpe",
+            "name": "heatpump.status_anlage.status_anlage.warmwasserladepumpe",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "D", "legendFormat": "Zirkulationspumpe", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_status_anlage_zirkulationspumpe",
+            "name": "heatpump.status_anlage.status_anlage.zirkulationspumpe",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "E", "legendFormat": "NHZ-Stufe 1", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_status_anlage_nhz_1",
+            "name": "heatpump.status_anlage.status_anlage.nhz_1",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "F", "legendFormat": "NHZ-Stufe 2", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_status_anlage_nhz_2",
+            "name": "heatpump.status_anlage.status_anlage.nhz_2",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "G", "legendFormat": "NHZ-Stufe 3", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_anlage_status_anlage_nhz_3",
+            "name": "heatpump.status_anlage.status_anlage.nhz_3",
+            "collector": "isg", "endpoint": "status_anlage", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "H", "legendFormat": "Netzversorgung Inverter", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_waermepumpe_status_waermepumpe_netzversorgung_inverter",
+            "name": "heatpump.status_waermepumpe.status_waermepumpe.netzversorgung_inverter",
+            "collector": "isg", "endpoint": "status_waermepumpe", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "I", "legendFormat": "Ölsumpfheizung", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_waermepumpe_status_waermepumpe_oelsumpfheizung",
+            "name": "heatpump.status_waermepumpe.status_waermepumpe.oelsumpfheizung",
+            "collector": "isg", "endpoint": "status_waermepumpe", "kind": "diagnostic"
+          }]}
+        },
+        {
+          "refId": "J", "legendFormat": "Kältekreisumkehrventil", "instant": false, "range": true,
+          "diagnosticQuery": {"expression": "__fresh_0__", "sources": [{
+            "prom_name": "heatpump_status_waermepumpe_status_waermepumpe_kaeltekreisumkehrventil",
+            "name": "heatpump.status_waermepumpe.status_waermepumpe.kaeltekreisumkehrventil",
+            "collector": "isg", "endpoint": "status_waermepumpe", "kind": "diagnostic"
+          }]}
+        }
+      ]
     },
     {
       "datasource": {
@@ -130,7 +322,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -302,7 +494,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -445,7 +637,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 30,
         "w": 12,
         "h": 8
       },
@@ -533,7 +725,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 30,
         "w": 12,
         "h": 8
       },
@@ -682,7 +874,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 38,
         "w": 12,
         "h": 8
       },
@@ -852,7 +1044,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 38,
         "w": 12,
         "h": 8
       },
@@ -993,7 +1185,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 46,
         "w": 12,
         "h": 8
       },
@@ -1121,7 +1313,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 46,
         "w": 12,
         "h": 8
       },
@@ -1269,12 +1461,15 @@
               }
             ]
           },
-          "noValue": "Unavailable",
+          "noValue": "Unbekannt",
+          "unit": "m",
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
-            "spanNulls": false
+            "spanNulls": false,
+            "lineWidth": 2,
+            "lineInterpolation": "stepAfter"
           },
           "links": [
             {
@@ -1286,101 +1481,38 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 54,
         "w": 12,
         "h": 8
       },
-      "id": 12,
+      "id": 23,
       "options": {
-        "colorMode": "none",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "horizontal",
-        "reduceOptions": {
-          "calcs": [
-            "last"
-          ],
-          "values": false
-        },
-        "textMode": "auto"
+        "legend": {"calcs": [], "displayMode": "list", "placement": "bottom"},
+        "tooltip": {"mode": "multi"}
       },
       "targets": [
         {
-          "legendFormat": "Verdichter",
+          "legendFormat": "Reststillstandszeit (min)",
           "refId": "A",
-          "instant": true,
-          "range": false,
+          "instant": false,
+          "range": true,
           "diagnosticQuery": {
             "expression": "__fresh_0__",
             "sources": [
               {
-                "prom_name": "heatpump_status_anlage_betriebsstatus_verdichter",
-                "name": "heatpump.status_anlage.betriebsstatus.verdichter",
+                "prom_name": "heatpump_status_waermepumpe_status_waermepumpe_reststillstandszeit_minutes",
+                "name": "heatpump.status_waermepumpe.status_waermepumpe.reststillstandszeit",
                 "collector": "isg",
-                "endpoint": "status_anlage",
-                "kind": "diagnostic"
-              }
-            ]
-          }
-        },
-        {
-          "legendFormat": "Heizen",
-          "refId": "B",
-          "instant": true,
-          "range": false,
-          "diagnosticQuery": {
-            "expression": "__fresh_0__",
-            "sources": [
-              {
-                "prom_name": "heatpump_status_anlage_betriebsstatus_heizen",
-                "name": "heatpump.status_anlage.betriebsstatus.heizen",
-                "collector": "isg",
-                "endpoint": "status_anlage",
-                "kind": "diagnostic"
-              }
-            ]
-          }
-        },
-        {
-          "legendFormat": "Heizkreis 1 Pumpe",
-          "refId": "C",
-          "instant": true,
-          "range": false,
-          "diagnosticQuery": {
-            "expression": "__fresh_0__",
-            "sources": [
-              {
-                "prom_name": "heatpump_status_anlage_betriebsstatus_heizkreis_1_pumpe",
-                "name": "heatpump.status_anlage.betriebsstatus.heizkreis_1_pumpe",
-                "collector": "isg",
-                "endpoint": "status_anlage",
-                "kind": "diagnostic"
-              }
-            ]
-          }
-        },
-        {
-          "legendFormat": "Pufferladepumpe 1",
-          "refId": "D",
-          "instant": true,
-          "range": false,
-          "diagnosticQuery": {
-            "expression": "__fresh_0__",
-            "sources": [
-              {
-                "prom_name": "heatpump_status_anlage_status_anlage_pufferladepumpe_1",
-                "name": "heatpump.status_anlage.status_anlage.pufferladepumpe_1",
-                "collector": "isg",
-                "endpoint": "status_anlage",
+                "endpoint": "status_waermepumpe",
                 "kind": "diagnostic"
               }
             ]
           }
         }
       ],
-      "title": "Betriebsstatus",
-      "type": "stat",
-      "description": "Device-reported diagnostic, not a selected-period energy headline. Source/field freshness gates hide unknown/stale/ambiguous values; no normal limits are asserted. "
+      "title": "Reststillstandszeit · Verlauf",
+      "type": "timeseries",
+      "description": "Vom Gerät gemeldete verbleibende Stillstandszeit in Minuten. Null bedeutet nur: Dieser Zeitgeber ist abgelaufen. Das beweist weder eine vollständige Betriebsfreigabe noch laufende Raumheizung. Fehlende oder veraltete Daten bleiben unbekannt."
     },
     {
       "datasource": {
@@ -1449,7 +1581,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 36,
+        "y": 54,
         "w": 12,
         "h": 8
       },
@@ -1591,7 +1723,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -1714,7 +1846,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -1803,7 +1935,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 70,
         "w": 12,
         "h": 8
       },
@@ -1953,7 +2085,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 52,
+        "y": 70,
         "w": 12,
         "h": 8
       },
@@ -2035,7 +2167,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 60,
+        "y": 78,
         "w": 12,
         "h": 8
       },
@@ -2127,7 +2259,7 @@
       "description": "time() minus last non-empty endpoint receipt. This does not establish every field’s presence or sensor-internal freshness. Gaps are not zero. Compare to configured thresholds; missing exporter samples are unavailable.",
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 86,
         "w": 12,
         "h": 8
       },
@@ -2210,7 +2342,7 @@
       "description": "1 present, 0 omitted/invalid in last processed result; absent metadata is unknown. Presence alone is not freshness. Collection receipt ages and source-specific thresholds are shown separately.",
       "gridPos": {
         "x": 12,
-        "y": 68,
+        "y": 86,
         "w": 12,
         "h": 8
       },

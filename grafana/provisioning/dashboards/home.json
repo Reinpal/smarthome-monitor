@@ -1,5 +1,6 @@
 {
   "uid": "home-energy",
+  "periodHeadlinePolicy": "observed",
   "title": "Home · household energy",
   "schemaVersion": 39,
   "version": 1,
@@ -484,7 +485,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**Unavailable monthly self-sufficiency?** Live collection can be healthy while the selected history has gaps. Ratios need continuous, matching household/grid history; even a short gap withholds the monthly result. The **Daily gaps** table shows why a completed date has no energy bar. Try a fully covered day; missing energy is never filled with zero.\n\n**This calendar month** is the default. Use the native time picker for local days/months (one calendar month for the daily chart). **Observed prefix** is not a full/extrapolated total: inspect [coverage](?from=${__from}&to=${__to}&viewPanel=90). Estimates are not bills. Prices may be provisional independently of telemetry. Blank/Unavailable is never a reassuring zero.\n\n[Completed-month trends · last 12 months](/d/home-energy?from=now-12M/M&to=now/M&viewPanel=75). Use the time picker for older months; only complete covered months appear."
+        "content": "**Partial means observed data, not a complete total.** Headline cards keep valid observations when the selected history has gaps. Each card shows its **Missing time**. Self-sufficiency and combined quantities use only intervals covered by every required input; their covered time can differ from standalone energy cards. Missing readings are never zero-filled or extrapolated. Daily bars still require complete dates; see **Daily gaps**.\n\n**This calendar month** is the default. Use the native time picker for local days/months (one calendar month for the daily chart). **Partial** is not a full-period total: inspect [coverage](?from=${__from}&to=${__to}&viewPanel=90). Estimates are not bills. Prices may be provisional independently of telemetry. Blank/Unavailable is never a reassuring zero.\n\n[Completed-month trends · last 12 months](/d/home-energy?from=now-12M/M&to=now/M&viewPanel=75). Use the time picker for older months; only complete covered months appear."
       }
     },
     {
@@ -1403,7 +1404,7 @@
     },
     {
       "id": 90,
-      "title": "Coverage · required context for observed-prefix values",
+      "title": "Coverage · observed intervals used by each headline",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -1411,7 +1412,7 @@
         "w": 24,
         "h": 8
       },
-      "description": "Coverage alone does not make a derived value valid: both/all inputs must align. Full requested period: 1=yes, 0=continuous observed prefix only (if the headline exists). Coverage can be incomplete even when its endpoint is recent. Financial confidence is independent. Absent telemetry/metadata is unavailable; unsupported prior-year history is withheld.",
+      "description": "Coverage is the common accepted time used by each headline, including disjoint observed intervals. Full requested period: 1=yes, 0=partial. Combined quantities and ratios use the intersection of all required inputs, not merely equal total coverage. A recent endpoint does not imply complete history. Prices and legacy-estimate confidence remain independent. No observations, undefined ratios and unknown prices stay unavailable.",
       "targets": [
         {
           "refId": "Q0",

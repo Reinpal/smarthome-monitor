@@ -108,7 +108,7 @@ class EnergyFixture:
                                             'VD WARMWASSER SUMME': f'{1000 + index * .5}kWh'}}, at)
         self.push(at)
 
-    def push_intervals(self, start, minutes, *, rates=None, multiplier=1, missing=None, receipt_delay=0):
+    def push_intervals(self, start, minutes, *, rates=None, multiplier=1, missing=None, receipt_delay=0, omit_field=None):
         """Ingest accepted 60s facts, in bounded batches. Rates are kWh/s or W.
 
         The source -> rule rejection path is covered independently by promtool.
@@ -121,6 +121,8 @@ class EnergyFixture:
             for key, rate in rates.items():
                 power = key in ('household', 'pv', 'battery_charge', 'battery_discharge')
                 for field in ('start_seconds', 'end_seconds', 'left', 'right', 'rate', 'zero_seconds', 'shape', 'stale_after_seconds', 'valid_until_seconds'):
+                    if field == omit_field:
+                        continue
                     metric = scope.metrics.add(name=PREFIX + field)
                     for i in range(first, min(minutes + 1, first + 1440)):
                         if missing == (key, i):

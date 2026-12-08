@@ -26,7 +26,11 @@ class AcceptanceTests(unittest.TestCase):
                 dashboard = render_dashboard(template, installation)
                 # Bound the actual Grafana payload, including hidden query variables,
                 # not just panel targets. This is a fictional two-tariff budget.
-                self.assertLess(len(json.dumps(dashboard).encode()), 1_700_000)
+                # Observed cards add per-card missing time and original-field
+                # timestamp checks for joint intervals. Bound that extra payload
+                # separately; query-size and runtime budgets remain unchanged.
+                budget = 1_800_000 if template.get('periodHeadlinePolicy') == 'observed' else 1_700_000
+                self.assertLess(len(json.dumps(dashboard).encode()), budget)
                 queries = [v['query']['query'] for v in dashboard['templating']['list'] if v['type'] == 'query']
                 queries += [t['expr'] for p in dashboard['panels'] for t in p.get('targets', [])]
                 self.assertLess(max(map(len, queries)), 128_000)
@@ -115,7 +119,7 @@ class CombinedBrowserTests(unittest.TestCase):
                 for link, uid, heading in (
                     ('Solar & battery', 'pv-overview', 'PV production · DC estimate'),
                     ('Heating & hot water', 'heatpump-overview', 'Heating · VD electricity'),
-                    ('Heating diagnostics', 'heatpump-diagnostics', 'Technical context — not manufacturer limits'),
+                    ('Heating diagnostics', 'heatpump-diagnostics', 'Diagnosehinweise · keine Herstellergrenzwerte'),
                     ('Solar diagnostics', 'solar-battery-diagnostics', 'Solar & battery technical context'),
                 ):
                     page.get_by_role('link', name=link, exact=True).click()

@@ -87,6 +87,58 @@ class HeatingTemplateTests(unittest.TestCase):
                         self.assertIn(policy, target['expr'])
                     self.assertNotIn('__fresh_', target['expr'])
 
+    def test_operating_states_are_historical_and_never_treat_missing_as_off(self):
+        hp = templates()[1]
+        expected = {
+            12: {
+                'heatpump.status_anlage.betriebsstatus.verdichter',
+                'heatpump.status_anlage.betriebsstatus.heizen',
+                'heatpump.status_anlage.betriebsstatus.warmwasserbereitung',
+                'heatpump.status_anlage.betriebsstatus.elektrische_not_zusatzheizung',
+                'heatpump.status_anlage.betriebsstatus.abtauen',
+                'heatpump.status_waermepumpe.status_waermepumpe.stoerung',
+            },
+            22: {
+                'heatpump.status_anlage.betriebsstatus.heizkreis_1_pumpe',
+                'heatpump.status_anlage.status_anlage.pufferladepumpe_1',
+                'heatpump.status_anlage.status_anlage.warmwasserladepumpe',
+                'heatpump.status_anlage.status_anlage.zirkulationspumpe',
+                'heatpump.status_anlage.status_anlage.nhz_1',
+                'heatpump.status_anlage.status_anlage.nhz_2',
+                'heatpump.status_anlage.status_anlage.nhz_3',
+                'heatpump.status_waermepumpe.status_waermepumpe.netzversorgung_inverter',
+                'heatpump.status_waermepumpe.status_waermepumpe.oelsumpfheizung',
+                'heatpump.status_waermepumpe.status_waermepumpe.kaeltekreisumkehrventil',
+            },
+        }
+        for id, names in expected.items():
+            state = panel(hp, id)
+            self.assertEqual(state['type'], 'state-timeline')
+            self.assertEqual(state['gridPos']['w'], 24)
+            self.assertLess(state['gridPos']['y'], panel(hp, 4)['gridPos']['y'])
+            self.assertIn('nicht AUS', state['description'])
+            defaults = state['fieldConfig']['defaults']
+            self.assertEqual(defaults['noValue'], 'Unbekannt')
+            self.assertFalse(defaults['custom']['spanNulls'])
+            mappings = defaults['mappings'][0]['options']
+            self.assertEqual(mappings['0']['text'], 'Inaktiv gemeldet')
+            self.assertEqual(mappings['1']['text'], 'Aktiv gemeldet')
+            self.assertEqual({t['diagnosticQuery']['sources'][0]['name'] for t in state['targets']}, names)
+            for t in state['targets']:
+                self.assertFalse(t['instant'])
+                self.assertTrue(t['range'])
+                source = t['diagnosticQuery']['sources'][0]
+                self.assertEqual(source['prom_name'], source['name'].replace('.', '_'))
+                self.assertEqual(source['endpoint'], source['name'].split('.')[1])
+                self.assertEqual(source['collector'], 'isg')
+        rest = panel(hp, 23)
+        self.assertEqual(rest['type'], 'timeseries')
+        self.assertEqual(rest['fieldConfig']['defaults']['unit'], 'm')
+        self.assertEqual(rest['targets'][0]['diagnosticQuery']['sources'][0]['prom_name'],
+                         'heatpump_status_waermepumpe_status_waermepumpe_reststillstandszeit_minutes')
+        self.assertTrue(rest['targets'][0]['range'])
+        self.assertFalse(rest['targets'][0]['instant'])
+
     def test_calendar_markers_use_complete_daily_energy_and_matching_comparisons(self):
         dashboard = templates()[0]
         daily = panel(dashboard, 70)
@@ -225,6 +277,31 @@ class HeatingPromQLTests(unittest.TestCase):
                 cases.append({'interval': '60s', 'input_series': data, 'promql_expr_test': [
                     {'expr': expression(panel(solar, id)['targets'][0]), 'eval_time': '2m',
                      'exp_samples': [{'labels': '{}', 'value': expected}] if present == '1 1 1 1' else []}]})
+        self.run_promtool(cases, rules=False)
+
+    def test_status_history_keeps_explicit_zero_but_withholds_missing_stale_and_ambiguous(self):
+        original = templates()[1]
+        rendered = render_dashboard(original, self.config())
+        cases = []
+        for id in (12, 22, 23):
+            for marker, target in zip(panel(original, id)['targets'], panel(rendered, id)['targets']):
+                source = marker['diagnosticQuery']['sources'][0]
+                for mode in ('active', 'zero', 'missing', 'stale', 'ambiguous'):
+                    data = fixture(source['prom_name'], source['name'],
+                                   values='0 0 0 0' if mode == 'zero' else '1 1 1 1',
+                                   present='1 1 0 1' if mode == 'missing' else '1 1 1 1',
+                                   observed='0 0 0 0' if mode == 'stale' else '0 60 120 180',
+                                   endpoint=source['endpoint'], threshold='120 120 120 120')
+                    if mode == 'ambiguous':
+                        data.append({'series': source['prom_name'] + '{job="other-fictional"}', 'values': '1 1 1 1'})
+                    expected = [{'labels': '{}', 'value': int(mode == 'active')}] if mode in ('active', 'zero') else []
+                    checks = [{'expr': expression(target), 'eval_time': '2m', 'exp_samples': expected}]
+                    if mode == 'missing':
+                        # A cached raw ON sample must disappear for the missing-field
+                        # interval, then return when the field is observed again.
+                        checks += [{'expr': expression(target), 'eval_time': t,
+                                    'exp_samples': [{'labels': '{}', 'value': 1}]} for t in ('1m', '3m')]
+                    cases.append({'interval': '60s', 'input_series': data, 'promql_expr_test': checks})
         self.run_promtool(cases, rules=False)
 
     def test_cycling_counts_all_aligned_samples_in_non_aligned_selections(self):

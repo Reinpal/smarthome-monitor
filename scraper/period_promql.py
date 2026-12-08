@@ -245,6 +245,10 @@ def render_period_targets(dashboard, installation):
     """
     dashboard = json.loads(json.dumps(dashboard))
     queries = PeriodQueries(installation)
+    observed = None
+    if dashboard.pop('periodHeadlinePolicy', None) == 'observed':
+        from scraper.observed_promql import ObservedQueries
+        observed = ObservedQueries(installation)
     from scraper.home_queries import render_home_extensions
     dashboard = render_home_extensions(dashboard, installation)
     def panels(items):
@@ -277,27 +281,56 @@ def render_period_targets(dashboard, installation):
                     'Daily/monthly charts may include these estimates. Counter gaps ≤24h and power gaps ≤15m '
                     'are allocated approximately; longer gaps stay unavailable. See telemetry confidence below.\n\n'
                     + panel['options']['content'])
-            for index, target in enumerate(panel.get('targets', [])):
+            for index, target in enumerate(list(panel.get('targets', []))):
                 if 'periodMetric' in target:
                     key = target['periodMetric']
-                    resolved = queries.target(key, ref_id=target.get('refId', 'A'), field=target.get('periodField', 'metrics'))
+                    resolved = (observed or queries).target(key, ref_id=target.get('refId', 'A'), field=target.get('periodField', 'metrics'))
                     if target.get('periodQualification'):
-                        value, complete = resolved['expr'], queries.complete[key]
+                        value = resolved['expr']
+                        complete = observed.fields(key)['complete'] if observed else queries.complete[key]
                         # Attach a one-valued label vector; do not evaluate the
                         # expensive energy/financial expression in BOTH branches.
                         # Missing values remain absent even if coverage survives.
-                        qualification = ' or '.join(
-                            f'label_replace(vector(1) and ({complete} == {flag}), "coverage", "{label}", "", "")'
-                            for flag, label in ((1, 'Full period'), (0, 'Observed prefix')))
+                        states = ' or '.join(
+                            f'label_replace(vector({flag}), "coverage", "{label}", "", "")'
+                            for flag, label in ((1, 'Full period'), (0, 'Partial' if observed else 'Observed prefix')))
+                        qualification = f'(1 + 0 * (({states}) == on() group_left() ({complete})))'
                         resolved['expr'] = f'({value}) * on() group_left(coverage) ({qualification})'
                         resolved['legendFormat'] = '{{coverage}}'
-                        if key in queries.telemetry_status:
-                            status = queries.telemetry_status[key]
-                            confidence = ' or '.join(
-                                f'label_replace(vector(1) and (({status}) == {flag}), "confidence", "{label}", "", "")'
+                        if observed or key in queries.telemetry_status:
+                            # The primary observed value already requires >0
+                            # covered time; avoid repeating that expensive scan.
+                            status = f'(1 + ({observed.fields(key)["legacy_used"]}))' if observed else queries.telemetry_status[key]
+                            states = ' or '.join(
+                                f'label_replace(vector({flag}), "confidence", "{label}", "", "")'
                                 for flag, label in ((1, 'Validated'), (2, 'Legacy estimate')))
+                            confidence = f'(1 + 0 * (({states}) == on() group_left() ({status})))'
                             resolved['expr'] += f' * on() group_left(confidence) ({confidence})'
                             resolved['legendFormat'] += ' · {{confidence}}'
+                        if observed:
+                            description = panel.get('description', '')
+                            _, separator, boundary = description.partition('Nominal 60-second interval/export resolution.')
+                            panel['description'] = (
+                                'Selected local period; observed data over accepted intervals, including disjoint subperiods. '
+                                'Partial is NOT a complete or extrapolated total. Missing time includes leading, internal and trailing gaps. '
+                                'Combined values use the common intersection of all inputs; individual cards may cover different times. '
+                                'No data, undefined ratios or unknown prices remain unavailable. Nominal 60-second resolution. '
+                                + (boundary.strip() if separator else description))
+                            # Keep an explicit unavailable value frame when only
+                            # the missing-time diagnostic survives. NaN is not a
+                            # zero-energy fallback and cannot enter arithmetic.
+                            unavailable = ('label_replace(label_replace(vector(0/0), "coverage", '
+                                           '"Unavailable", "", ""), "confidence", "Not calculable", "", "")')
+                            resolved['expr'] = f'({resolved["expr"]}) or on() ({unavailable})'
+                            ref = target.get('refId', 'A') + '_missing'
+                            missing = observed.target(key, ref_id=ref, field='missing_seconds')
+                            missing['legendFormat'] = 'Missing time'
+                            panel['targets'].append(missing)
+                            panel.setdefault('fieldConfig', {}).setdefault('overrides', []).append({
+                                'matcher': {'id': 'byFrameRefID', 'options': ref},
+                                'properties': [{'id': 'unit', 'value': 's'}, {'id': 'decimals', 'value': 1},
+                                               {'id': 'displayName', 'value': 'Missing time'}]})
+                            panel.setdefault('options', {}).update(textMode='value_and_name', orientation='vertical')
                     for label, value in target.get('periodLabels', {}).items():
                         resolved['expr'] = f'label_replace(({resolved["expr"]}), {json.dumps(label)}, {json.dumps(value)}, "", "")'
                     panel['targets'][index] = resolved

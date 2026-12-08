@@ -6,6 +6,13 @@ It does not weaken the live recording rules or the strict raw-history reader.
 Legacy counter/power gap policies and per-source cutoff joining supersede the
 historical “no backfill implemented” limitation below; field freshness stays unknown.
 
+**Home/Solar observed-subperiod policy:** those dashboards now opt into
+`ObservedQueries` from `scraper/observed_promql.py`. It exposes partial observed
+subtotals and intersected-input ratios with explicit Missing time. The strict
+`PeriodQueries` API documented below remains unchanged for calendars, comparisons,
+Heating and other complete-period consumers. See
+[observed-subperiod headlines](home-solar.md#observed-subperiod-headline-policy).
+
 Implements two **connected** verification paths in the existing stack. No service,
 collector thread, financial exporter, database, or plugin was added. Nothing was
 deployed/restarted; no live/original-checkout inputs or history were read or changed.

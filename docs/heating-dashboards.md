@@ -146,6 +146,35 @@ alone cannot certify each measurement. Legacy history without metadata is withhe
 not retrospectively declared fresh. Receipt freshness cannot prove sensor-internal
 freshness. No raw history is changed or deleted.
 
+### Recorded operating-state history
+
+The heat-pump diagnostics now places two German-labelled state timelines at the
+top (existing panel **12**, new panel **22**). Panel 12 shows compressor, space
+heating, hot-water preparation, electrical auxiliary/emergency heating (NHZ),
+heat-pump fault indication and defrost. Panel 22 shows heating/buffer/hot-water/
+circulation pumps, the device's three NHZ-stage indications, inverter mains
+supply, oil-sump heater and refrigerant reversing valve. New panel **23** plots
+remaining standstill time in minutes beside hydraulics. Zero remaining time does
+not prove all run permissions are satisfied or that space heating is running.
+
+These panels use already collected fields and the shared freshness-qualified
+`diagnosticQuery` rendering; no new scraping, recording rules or control commands.
+The original panel 12 UID/link remains valid, but it now shows the selected-period
+history instead of an instant snapshot. Other existing panel IDs remain unchanged.
+German mappings distinguish **Aktiv gemeldet**, **Inaktiv gemeldet** (only an
+explicit source zero), and **Unbekannt**. Gaps are not connected or zero-filled;
+a signal absent for the entire selected period may have no row. Missing state is
+not evidence of OFF. Reported NHZ activation/stage/runtime does not establish
+actual electrical consumption or delivered heat. Neutral colors do not assign
+manufacturer limits. Five-minute collection can miss brief events; finer Grafana
+query steps do not create finer source observations.
+
+Tests exercise every added target with active/zero/missing/stale/ambiguous data,
+including a cached ON value across a missing-field interval. Isolated native
+Grafana browser acceptance verifies both timelines, German unknown/inactive
+legends, actual query frames through the gap, and restored samples. Fixtures are
+fictional; live incident evidence remains private.
+
 ## Optional native annotations
 
 All three dashboards enable Grafana's built-in dashboard annotation query as
